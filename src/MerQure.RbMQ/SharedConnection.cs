@@ -13,15 +13,32 @@ namespace MerQure.RbMQ
     public class SharedConnection : IDisposable
     {
         private readonly MerQureConnection _config;
-        private readonly Lazy<Task<IConnection>> _currentConnection;
+        private readonly object _connectionLock = new object();
+        private Task<IConnection> _currentConnection;
 
         public SharedConnection(IOptions<MerQureConfiguration> options)
         {
             _config = options.Value.Connection;
-            _currentConnection = new Lazy<Task<IConnection>>(() => GetRabbitMqConnectionAsync(_config));
         }
 
-        public Task<IConnection> CurrentConnection => _currentConnection.Value;
+        /// <summary>
+        /// A failed or cancelled connection attempt is not kept: the next call opens a new one, so a broker
+        /// unreachable when the first connection is made does not break the instance for its whole lifetime.
+        /// </summary>
+        public Task<IConnection> CurrentConnection
+        {
+            get
+            {
+                lock (_connectionLock)
+                {
+                    if (_currentConnection is null || _currentConnection.IsFaulted || _currentConnection.IsCanceled)
+                    {
+                        _currentConnection = GetRabbitMqConnectionAsync(_config);
+                    }
+                    return _currentConnection;
+                }
+            }
+        }
 
         private static Task<IConnection> GetRabbitMqConnectionAsync(MerQureConnection rabbitMqConnection)
         {
@@ -73,10 +90,7 @@ namespace MerQure.RbMQ
 
         protected virtual void Dispose(bool dispose)
         {
-            if (_currentConnection.IsValueCreated)
-            {
-                _currentConnection.Value.Dispose();
-            }
+            _currentConnection?.Dispose();
         }
     }
 }
