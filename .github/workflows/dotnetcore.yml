@@ -32,32 +32,9 @@ jobs:
       id: gitversion # step id used as reference for output values
       uses: gittools/actions/gitversion/execute@62f943a7b7e1981bb87a8314f304524657551786 # v0.9.7
 
-    - uses: actions/setup-java@d202f5dbf7256730fb690ec59f6381650114feb2 # v1.4.3
-      with:
-        java-version: '11.0.x'
-        java-package: jre
-        architecture: x64
-        
-    - name: Setup SonarScanner
-      run: dotnet tool install --tool-path tools dotnet-sonarscanner
-
-    - name: Setup ReportGenerator
-      run: dotnet tool install --global dotnet-reportgenerator-globaltool
-
-    - name: SonarScanner begin
-      run: tools/dotnet-sonarscanner begin /k:"MerQure" /o:"lucca" /d:sonar.login=${{ secrets.SONAR_TOKEN }} /d:sonar.host.url="https://sonarcloud.io/" /d:sonar.coverageReportPaths="./sonarCoverage/SonarQube.xml"
-
     - name: Test
       run: dotnet test --configuration Release /p:CollectCoverage=true --collect:"XPlat Code Coverage" --settings coverlet.runsettings --results-directory:./coverage
 
-    - name: Merge coverages
-      run: reportgenerator -reports:./coverage/*/*.xml -targetdir:./sonarCoverage -reporttypes:SonarQube
-
-    - name: SonarScanner end
-      run: tools/dotnet-sonarscanner end /d:sonar.login=${{ secrets.SONAR_TOKEN }}
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
- 
     - name: Pack MerQure
       run: dotnet pack src\MerQure\MerQure.csproj --configuration Release -o artifacts -p:PackageVersion=${{ steps.gitversion.outputs.nuGetVersionV2 }}
 
