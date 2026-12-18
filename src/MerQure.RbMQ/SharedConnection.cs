@@ -63,6 +63,12 @@ namespace MerQure.RbMQ
             if (rabbitMqConnection.ConnectionCluster is null)
             {
                 connectionFactory.Uri = new Uri(rabbitMqConnection.ConnectionString);
+                if (connectionFactory.Ssl.Enabled)
+                {
+                    // RabbitMQ.Client 7.3.0 stopped accepting a certificate name mismatch for amqps:// URIs (GHSA-7xr9-fg47-hh5x):
+                    // keep the 7.1.x behaviour, as the cluster configuration below already does.
+                    connectionFactory.Ssl.AcceptablePolicyErrors = SslPolicyErrors.RemoteCertificateNameMismatch;
+                }
                 return connectionFactory.CreateConnectionAsync();
             }
             InitCluster(connectionFactory, rabbitMqConnection.ConnectionCluster);
